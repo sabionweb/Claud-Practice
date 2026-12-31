@@ -1,0 +1,45 @@
+from dotenv import load_dotenv
+from anthropic import Anthropic
+
+load_dotenv()
+client = Anthropic()
+
+MODEL = "claude-sonnet-5-6"
+SYSTEM = (
+    "You are ShopAssist, an online store's support assistant. "
+    "Returns are accepted within 30 days of delivery. "
+    "Answer in one or two sentences."
+)
+
+
+def ask(messages):
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=200,
+        output_config={"effort": "low"},
+        system=SYSTEM,
+        messages=messages,
+    )
+    if response.stop_reason != "end_turn":
+        raise RuntimeError("Reply not finished: " + response.stop_reason)
+    reply = ""
+    for block in response.content:
+        if block.type == "text":
+            reply += block.text
+    print(reply)
+    print("input tokens:", response.usage.input_tokens)
+    return reply
+
+
+history = []
+
+
+def say(text):
+    history.append({"role": "user", "content": text})
+    reply = ask(history)
+    history.append({"role": "assistant", "content": reply})
+
+
+say("I bought a jacket 20 days ago.")
+say("Can I still return it?")
+say("And if I lost the receipt?")
